@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Bunny Shooter</title>
+  <style>
+    :root {
+      --bg: #07111f;
+      --panel: rgba(31, 36, 8, 0.78);
+      --panel-border: rgba(255, 255, 255, 0.12);
+      --blue: #8f2eff;
+      --blue-2: #ff6075;
+      --red: #ff3158;
+      --red-2: #ff6b84;
+      --text: #f4f8ff;
+      --muted: rgba(244, 248, 255, 0.72);
+      --good: #2ff049;
+      --bad: #ff4f73;
+      --shadow: 0 16px 40px rgba(66, 138, 32, 0.35);
+      --radius: 22px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--bg);
+      font-family: Arial, Helvetica, sans-serif;
+      color: var(--text);
+      overflow-x: hidden;
+    }
+
+    body {
+      background-image:
+        linear-gradient(180deg, rgba(194, 155, 26, 0.78), rgba(172, 3, 3, 0.92)),
+        url('https://i.postimg.cc/7YW9HKy9/Untitled872-20260717121244.png.png'); /* <- сюда вставь фон */
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px 12px 20px;
+      gap: 12px;
+    }
+
+    .top-panel {
+      width: min(100%, 720px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .timer-wrap {
+      width: 100%;
+      background: rgba(255, 58, 58, 0.08);
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      overflow: hidden;
+      height:22px;
+      box-shadow: var(--shadow);
+    }
+
+    .timer-bar {
+      width: 100%;
+      height: 100%;
+      transform-origin: left center;
+      background:#ffffff;
+      transition: width 0.08s linear;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .btn, .score-pill {
+      width: 100%;
+      min-height: 56px;
+      border: 0;
+      border-radius: var(--radius);
+      color: var(--text);
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: 0.4px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(8px);
+    }
+
+    .btn {
+      background:#970225;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .btn:active {
+      transform: translateY(1px) scale(0.99);
+    }
+
+    .score-pill {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background:#8d7300;
+      text-align: center;
+      padding: 0 16px;
+    }
+
+    .score-pill.show {
+      display: flex;
+    }
+
+    .score-label {
+      font-size: 16px;
+      opacity: 0.9;
+      margin-right: 10px;
+    }
+
+    .score-value {
+      font-size: 24px;
+      line-height: 1;
+    }
+
+    .game-shell {
+      width: min(100%, 720px);
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 28px;
+      padding: 12px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+    }
+
+    .hint {
+      font-size: 13px;
+      color: var(--muted);
+      margin: 0 0 10px;
+      text-align: center;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .cell {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 18px;
+      overflow: hidden;
+      background: radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.14) 55%, rgba(255, 255, 255, 0.04));
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    .cell:active {
+      transform: scale(0.985);
+    }
+
+    .toy-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      pointer-events: none;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+      padding: 8%;
+    }
+
+    .cell.hit .toy-img {
+      transform: scale(0.94);
+      opacity: 0.96;
+      filter: saturate(1.1);
+    }
+
+    .cell.good-flash::after,
+    .cell.bad-flash::after,
+    .cell.normal-flash::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 18px;
+      pointer-events: none;
+      animation: flash 0.55s ease-out;
+    }
+
+    .cell.good-flash::after {
+      background: rgba(117, 250, 55, 0.28);
+    }
+
+    .cell.bad-flash::after {
+      background: rgba(255, 79, 115, 0.34);
+    }
+
+    .cell.normal-flash::after {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    @keyframes flash {
+      0% { opacity: 0.95; }
+      100% { opacity: 0; }
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(59, 38, 11, 0.76);
+      z-index: 30;
+    }
+
+    .overlay.show {
+      display: flex;
+    }
+
+    .modal {
+      width: min(100%, 520px);
+      border-radius: 28px;
+      background:#250101;
+      border: 1px solid rgba(18, 75, 11, 0.13);
+      box-shadow: 0 22px 70px rgba(34, 28, 1, 0.5);
+      padding: 18px 16px 16px;
+      text-align: center;
+    }
+
+    .modal h2 {
+      margin: 0 0 8px;
+      font-size: 30px;
+      line-height: 1.05;
+    }
+
+    .modal p {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .final-score {
+      font-size: 54px;
+      font-weight: 900;
+      line-height: 1;
+      margin: 10px 0 12px;
+      color: #fff;
+      text-shadow: 0 0 26px rgba(252, 255, 96, 0.28);
+    }
+
+    .modal-image {
+      width: 100%;
+      max-height: 220px;
+      object-fit: contain;
+      display: block;
+      margin-top: 6px;
+      border-radius: 18px;
+      background: rgba(132, 168, 3, 0.04);
+    }
+
+    .modal-actions {
+      margin-top: 14px;
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .secondary-btn {
+      min-width: 160px;
+      padding: 14px 18px;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,0.15);
+      background:#a10000;
+      color: white;
+      font-weight: 800;
+      font-size: 16px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .secondary-btn:active {
+      transform: scale(0.99);
+    }
+
+    .music-hint {
+      width: min(100%, 720px);
+      color: rgba(255, 244, 244, 0.62);
+      text-align: center;
+      font-size: 12px;
+      line-height: 1.45;
+      padding: 0 10px;
+    }
+
+    .hidden-audio-note {
+      display: none;
+    }
+
+    @media (max-width: 420px) {
+      .app {
+        padding: 12px 10px 18px;
+      }
+
+      .btn, .score-pill {
+        min-height: 52px;
+        font-size: 17px;
+      }
+
+      .score-value {
+        font-size: 22px;
+      }
+
+      .grid {
+        gap: 8px;
+      }
+
+      .game-shell {
+        padding: 10px;
+        border-radius: 22px;
+      }
+
+      .modal h2 {
+        font-size: 26px;
+      }
+
+      .final-score {
+        font-size: 46px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top-panel">
+      <div class="timer-wrap" aria-label="Таймер">
+        <div class="timer-bar" id="timerBar"></div>
+      </div>
+
+      <div class="controls">
+        <button class="btn" id="startBtn">СТАРТ</button>
+        <div class="score-pill" id="scorePill" aria-live="polite">
+          <span class="score-label">ОЧКИ</span>
+          <span class="score-value" id="scoreValue">0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="game-shell">
+      <div class="grid" id="grid"></div>
+    </div>
+
+
+  </div>
+
+  <audio id="bgMusic" loop preload="auto">
+    <source src=".mp3" type="audio/mpeg" />
+    <!-- сюда вставь свою музыку -->
+  </audio>
+
+  <div class="overlay" id="gameOverOverlay" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle">
+    <div class="modal">
+      <h2 id="gameOverTitle">Хорошая попытка!</h2>
+      <p>Очки за все сыгранные тобой игры суммиируются здесь! Не забывай, что на Чешира нажимать нельзя.</p>
+      <div class="final-score" id="finalScore">0</div>
+      <img class="modal-image" id="gameOverImage" src="https://i.postimg.cc/W4Mw7jqY/IMG-20260717-121034-332.png" alt="Картинка поражения" />
+      <div class="modal-actions">
+        <button class="secondary-btn" id="restartBtn">Сыграть ещё раз</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const GRID_SIZE = 16;
+      const GAME_DURATION = 20; // seconds
+      const HIT_FEEDBACK_MS = 1000;
+      const TICK_MS = 60;
+
+      // Настройки изображений. Вставь свои пути сюда.
+      const IMG = {
+        normal: 'https://i.ibb.co/Q7CM73L7/IMG-20260715-135626-432.png',
+        good: 'https://i.postimg.cc/FKjVxmkg/IMG-20260717-121030-529.png',
+        bad: 'https://i.postimg.cc/QMpJqsKS/IMG-20260717-121040-267.png.',
+        normalHit: 'https://i.ibb.co/Q737KB9v/IMG-20260715-135626-707.png',
+        goodHit: 'https://i.postimg.cc/Twfq7SrX/IMG-20260717-121029-308.png.',
+        badHit: 'https://i.postimg.cc/TPrJcG5H/IMG-20260717-121039-372.png.'
+      };
+
+      const grid = document.getElementById('grid');
+      const startBtn = document.getElementById('startBtn');
+      const scorePill = document.getElementById('scorePill');
+      const scoreValue = document.getElementById('scoreValue');
+      const timerBar = document.getElementById('timerBar');
+      const overlay = document.getElementById('gameOverOverlay');
+      const finalScore = document.getElementById('finalScore');
+      const restartBtn = document.getElementById('restartBtn');
+      const bgMusic = document.getElementById('bgMusic');
+      const gameOverImage = document.getElementById('gameOverImage');
+
+      let cells = [];
+      let roundScore = 0;
+      let totalScore = Number(localStorage.getItem('toyShooterTotalScore') || '0');
+      let running = false;
+      let startTime = 0;
+      let lastTick = 0;
+      let spawnAccumulator = 0;
+      let currentRoundDuration = GAME_DURATION;
+      let gameLoopId = null;
+      let soundStarted = false;
+
+      function preloadImage(src) {
+        const img = new Image();
+        img.src = src;
+        return img;
+      }
+
+      Object.values(IMG).forEach(preloadImage);
+
+      function makeCell(index) {
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'cell';
+        cell.dataset.index = String(index);
+        cell.dataset.type = 'normal';
+        cell.dataset.locked = '0';
+
+        const img = document.createElement('img');
+        img.className = 'toy-img';
+        img.alt = 'Игрушка';
+        img.draggable = false;
+        img.src = IMG.normal;
+        cell.appendChild(img);
+
+        cell.addEventListener('click', () => handleCellClick(cell));
+        return cell;
+      }
+
+      function buildGrid() {
+        grid.innerHTML = '';
+        cells = [];
+        for (let i = 0; i < GRID_SIZE; i++) {
+          const cell = makeCell(i);
+          cells.push(cell);
+          grid.appendChild(cell);
+        }
+      }
+
+      function setCellType(cell, type) {
+        const img = cell.querySelector('img');
+        cell.dataset.type = type;
+        cell.classList.remove('good-flash', 'bad-flash', 'normal-flash', 'hit');
+        cell.dataset.locked = '0';
+
+        if (type === 'good') img.src = IMG.good;
+        else if (type === 'bad') img.src = IMG.bad;
+        else img.src = IMG.normal;
+      }
+
+      function resetBoard() {
+        const allTypes = Array(GRID_SIZE).fill('normal');
+        const goodIndex = Math.floor(Math.random() * GRID_SIZE);
+        allTypes[goodIndex] = 'good';
+
+        const canSpawnBad = Math.random() < 0.45;
+        if (canSpawnBad) {
+          let badIndex = Math.floor(Math.random() * GRID_SIZE);
+          while (badIndex === goodIndex) badIndex = Math.floor(Math.random() * GRID_SIZE);
+          allTypes[badIndex] = 'bad';
+        }
+
+        cells.forEach((cell, i) => {
+          setCellType(cell, allTypes[i]);
+        });
+      }
+
+      function refreshScore() {
+        scoreValue.textContent = roundScore;
+      }
+
+      function refreshTotalScore() {
+        localStorage.setItem('toyShooterTotalScore', String(totalScore));
+      }
+
+      function startMusic() {
+        if (soundStarted) return;
+        soundStarted = true;
+        bgMusic.volume = 0.7;
+        const playPromise = bgMusic.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {
+            // Браузер может заблокировать автоплей до первого жеста. Классика.
+          });
+        }
+      }
+
+      function startGame() {
+        hideOverlay();
+        startBtn.style.display = 'none';
+        scorePill.classList.add('show');
+        roundScore = 0;
+        currentRoundDuration = GAME_DURATION;
+        startTime = performance.now();
+        lastTick = startTime;
+        spawnAccumulator = 0;
+        running = true;
+        refreshScore();
+        timerBar.style.width = '100%';
+        resetBoard();
+        runLoop();
+      }
+
+      function endGame() {
+        running = false;
+        cancelAnimationFrame(gameLoopId);
+        totalScore += roundScore;
+        refreshTotalScore();
+        finalScore.textContent = totalScore;
+        showOverlay();
+      }
+
+      function showOverlay() {
+        overlay.classList.add('show');
+      }
+
+      function hideOverlay() {
+        overlay.classList.remove('show');
+      }
+
+      function restartToMenu() {
+        hideOverlay();
+        startBtn.style.display = 'block';
+        scorePill.classList.remove('show');
+        timerBar.style.width = '100%';
+        buildGrid();
+        resetBoard();
+      }
+
+      function flashCell(cell, kind, newImageSrc, revertAfterMs) {
+        const img = cell.querySelector('img');
+        const originalType = cell.dataset.type;
+        cell.dataset.locked = '1';
+        cell.classList.add('hit');
+        cell.classList.add(kind + '-flash');
+        img.src = newImageSrc;
+
+        window.setTimeout(() => {
+          if (!running && kind !== 'bad') return;
+          if (cell.dataset.type !== originalType) return;
+          cell.classList.remove('hit', 'good-flash', 'bad-flash', 'normal-flash');
+          if (running) {
+            if (originalType === 'good') img.src = IMG.good;
+            else if (originalType === 'bad') img.src = IMG.bad;
+            else img.src = IMG.normal;
+            cell.dataset.locked = '0';
+          }
+        }, revertAfterMs);
+      }
+
+      function handleCellClick(cell) {
+        if (!running) return;
+        if (cell.dataset.locked === '1') return;
+
+        const type = cell.dataset.type;
+        const img = cell.querySelector('img');
+        cell.dataset.locked = '1';
+
+        if (type === 'good') {
+          flashCell(cell, 'good', IMG.goodHit, HIT_FEEDBACK_MS);
+          roundScore += 1;
+          refreshScore();
+          window.setTimeout(() => {
+            if (!running) return;
+            resetBoard();
+          }, 350);
+          return;
+        }
+
+        if (type === 'bad') {
+          flashCell(cell, 'bad', IMG.badHit, HIT_FEEDBACK_MS);
+          window.setTimeout(() => {
+            endGame();
+          }, 450);
+          return;
+        }
+
+        flashCell(cell, 'normal', IMG.normalHit, HIT_FEEDBACK_MS);
+        window.setTimeout(() => {
+          if (!running) return;
+          const currentType = cell.dataset.type;
+          if (currentType === 'normal') {
+            img.src = IMG.normal;
+            cell.dataset.locked = '0';
+            cell.classList.remove('hit', 'good-flash', 'bad-flash', 'normal-flash');
+          }
+        }, HIT_FEEDBACK_MS);
+      }
+
+      function spawnSpeed(elapsedRatio) {
+        const slow = 1100;
+        const fast = 380;
+        return Math.round(slow - (slow - fast) * elapsedRatio);
+      }
+
+      function updateTimer(now) {
+        const elapsed = (now - startTime) / 1000;
+        const remaining = Math.max(0, currentRoundDuration - elapsed);
+        const ratio = remaining / currentRoundDuration;
+        timerBar.style.width = `${ratio * 100}%`;
+        return { elapsed, remaining, ratio };
+      }
+
+      function loop(now) {
+        if (!running) return;
+
+        const delta = now - lastTick;
+        lastTick = now;
+        const { remaining, ratio } = updateTimer(now);
+
+        if (remaining <= 0) {
+          endGame();
+          return;
+        }
+
+        gameLoopId = requestAnimationFrame(loop);
+      }
+
+      function runLoop() {
+        cancelAnimationFrame(gameLoopId);
+        lastTick = performance.now();
+        gameLoopId = requestAnimationFrame(loop);
+      }
+
+      startBtn.addEventListener('click', () => {
+        startMusic();
+        startGame();
+      });
+
+      restartBtn.addEventListener('click', () => {
+        startMusic();
+        restartToMenu();
+      });
+
+      document.addEventListener('touchstart', startMusic, { once: true, passive: true });
+      document.addEventListener('click', startMusic, { once: true });
+
+      buildGrid();
+      resetBoard();
+      refreshScore();
+      finalScore.textContent = totalScore;
+      gameOverImage.src = 'https://i.postimg.cc/W4Mw7jqY/IMG-20260717-121034-332.png';
+    })();
+  </script>
+</body>
+</html>
